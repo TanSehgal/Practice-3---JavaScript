@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive SVG Drawing Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            padding: 30px;
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 2rem;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        select, input[type="color"], button {
+            padding: 8px 15px;
+            border: 2px solid #667eea;
+            border-radius: 5px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        select:hover, button:hover {
+            background-color: #667eea;
+            color: white;
+        }
+
+        input[type="color"] {
+            width: 50px;
+            height: 38px;
+            cursor: pointer;
+        }
+
+        button {
+            background-color: #ff6b6b;
+            color: white;
+            border: 2px solid #ff6b6b;
+            font-weight: 600;
+        }
+
+        button:hover {
+            background-color: #ee5a5a;
+            border-color: #ee5a5a;
+        }
+
+        #canvas {
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            background-color: #f9f9f9;
+            cursor: crosshair;
+            display: block;
+            margin: 0 auto;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .instructions {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f4ff;
+            border-left: 4px solid #667eea;
+            border-radius: 5px;
+        }
+
+        .instructions h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            list-style-position: inside;
+            color: #555;
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎨 Interactive SVG Drawing Tool</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <label for="shapeType">Shape:</label>
+                <select id="shapeType">
+                    <option value="rectangle">Rectangle</option>
+                    <option value="line">Line</option>
+                    <option value="circle">Circle</option>
+                    <option value="ellipse">Ellipse</option>
+                </select>
+            </div>
+            
+            <div class="control-group">
+                <label for="strokeColor">Color:</label>
+                <input type="color" id="strokeColor" value="#667eea">
+            </div>
+            
+            <div class="control-group">
+                <label for="strokeWidth">Width:</label>
+                <select id="strokeWidth">
+                    <option value="1">1px</option>
+                    <option value="2" selected>2px</option>
+                    <option value="3">3px</option>
+                    <option value="5">5px</option>
+                    <option value="8">8px</option>
+                </select>
+            </div>
+            
+            <button id="clearBtn">Clear Canvas</button>
+        </div>
+        
+        <svg id="canvas" width="800" height="500"></svg>
+        
+        <div class="instructions">
+            <h3>How to Use:</h3>
+            <ul>
+                <li>Select a shape type from the dropdown menu</li>
+                <li>Choose your preferred color and stroke width</li>
+                <li>Click and drag on the canvas to draw shapes</li>
+                <li>Release the mouse to complete the shape</li>
+                <li>Draw multiple shapes by repeating the process</li>
+                <li>Click "Clear Canvas" to start fresh</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Get DOM elements
+        const canvas = document.getElementById('canvas');
+        const shapeTypeSelect = document.getElementById('shapeType');
+        const strokeColorInput = document.getElementById('strokeColor');
+        const strokeWidthSelect = document.getElementById('strokeWidth');
+        const clearBtn = document.getElementById('clearBtn');
+
+        // Drawing state
+        let isDrawing = false;
+        let startX, startY;
+        let currentShape = null;
+
+        // Mouse event handlers
+        canvas.addEventListener('mousedown', handleMouseDown);
+        canvas.addEventListener('mousemove', handleMouseMove);
+        canvas.addEventListener('mouseup', handleMouseUp);
+        canvas.addEventListener('mouseleave', handleMouseLeave);
+
+        // Clear button handler
+        clearBtn.addEventListener('click', clearCanvas);
+
+        function handleMouseDown(e) {
+            isDrawing = true;
+            const rect = canvas.getBoundingClientRect();
+            startX = e.clientX - rect.left;
+            startY = e.clientY - rect.top;
+
+            // Create initial shape
+            const shapeType = shapeTypeSelect.value;
+            const color = strokeColorInput.value;
+            const width = strokeWidthSelect.value;
+
+            currentShape = createShape(shapeType, startX, startY, color, width);
+            canvas.appendChild(currentShape);
+        }
+
+        function handleMouseMove(e) {
+            if (!isDrawing || !currentShape) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const currentX = e.clientX - rect.left;
+            const currentY = e.clientY - rect.top;
+
+            updateShape(currentShape, startX, startY, currentX, currentY);
+        }
+
+        function handleMouseUp(e) {
+            if (!isDrawing) return;
+            
+            isDrawing = false;
+            currentShape = null;
+        }
+
+        function handleMouseLeave(e) {
+            if (isDrawing) {
+                handleMouseUp(e);
+            }
+        }
+
+        function createShape(type, x, y, color, width) {
+            let shape;
+
+            switch(type) {
+                case 'rectangle':
+                    shape = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+                    shape.setAttribute('x', x);
+                    shape.setAttribute('y', y);
+                    shape.setAttribute('width', 0);
+                    shape.setAttribute('height', 0);
+                    shape.setAttribute('fill', 'none');
+                    break;
+
+                case 'line':
+                    shape = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    shape.setAttribute('x1', x);
+                    shape.setAttribute('y1', y);
+                    shape.setAttribute('x2', x);
+                    shape.setAttribute('y2', y);
+                    break;
+
+                case 'circle':
+                    shape = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    shape.setAttribute('cx', x);
+                    shape.setAttribute('cy', y);
+                    shape.setAttribute('r', 0);
+                    shape.setAttribute('fill', 'none');
+                    break;
+
+                case 'ellipse':
+                    shape = document.createElementNS('http://www.w3.org/2000/svg', 'ellipse');
+                    shape.setAttribute('cx', x);
+                    shape.setAttribute('cy', y);
+                    shape.setAttribute('rx', 0);
+                    shape.setAttribute('ry', 0);
+                    shape.setAttribute('fill', 'none');
+                    break;
+            }
+
+            shape.setAttribute('stroke', color);
+            shape.setAttribute('stroke-width', width);
+            shape.setAttribute('stroke-linecap', 'round');
+
+            return shape;
+        }
+
+        function updateShape(shape, startX, startY, currentX, currentY) {
+            const tagName = shape.tagName;
+
+            switch(tagName) {
+                case 'rect':
+                    const width = Math.abs(currentX - startX);
+                    const height = Math.abs(currentY - startY);
+                    const x = Math.min(startX, currentX);
+                    const y = Math.min(startY, currentY);
+                    
+                    shape.setAttribute('x', x);
+                    shape.setAttribute('y', y);
+                    shape.setAttribute('width', width);
+                    shape.setAttribute('height', height);
+                    break;
+
+                case 'line':
+                    shape.setAttribute('x2', currentX);
+                    shape.setAttribute('y2', currentY);
+                    break;
+
+                case 'circle':
+                    const radius = Math.sqrt(
+                        Math.pow(currentX - startX, 2) + 
+                        Math.pow(currentY - startY, 2)
+                    );
+                    shape.setAttribute('r', radius);
+                    break;
+
+                case 'ellipse':
+                    const rx = Math.abs(currentX - startX);
+                    const ry = Math.abs(currentY - startY);
+                    shape.setAttribute('rx', rx);
+                    shape.setAttribute('ry', ry);
+                    break;
+            }
+        }
+
+        function clearCanvas() {
+            while (canvas.firstChild) {
+                canvas.removeChild(canvas.firstChild);
+            }
+        }
+    </script>
+</body>
+</html>
